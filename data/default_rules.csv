@@ -1,0 +1,6 @@
+Department,Task Name,Description,Orientation,Duration_Ref,End_Ref,Duration_Start_Offset_Min,Duration_End_Offset_Min,Remarks
+Single,Ramp,,ARR,A,A,-15,20,Base arrival window
+Single,Ramp,,BASE,D,D,-60,0,Base departure window
+Single,Ramp,,TURN,A,D,-15,0,Turnaround window
+Single,Boarding Gate,,BASE,D,D,-45,0,Base departure window
+Single,Boarding Gate,,TURN,D,D,-45,0,Turn departure window
