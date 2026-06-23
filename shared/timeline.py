@@ -289,3 +289,138 @@ def build_output_grid(timelines: dict, interval_min: int = 1) -> "pd.DataFrame":
     df.columns = time_labels
     return df
  
+ 
+ 
+def smooth_timeline(counts: np.ndarray, window_min: int) -> np.ndarray:
+    """
+    Smooth a 1-min resolution headcount array using rolling maximum.
+ 
+    For each minute t, the smoothed value = max(counts[t : t + window_min])
+ 
+    This ensures if you need X staff at any point in the next `window_min`
+    minutes, you deploy X right now and hold it — making it a realistic
+    deployable schedule.
+ 
+    Works for any allocation type — Single, Multi, Static.
+    Currently applied to Multi Flight (Check-in) only.
+ 
+    Parameters
+    ----------
+    counts     : 1-min resolution headcount array (length 1440)
+    window_min : smoothing window in minutes (e.g. 30)
+ 
+    Returns
+    -------
+    smoothed np.ndarray of same length
+    """
+    n        = len(counts)
+    smoothed = np.zeros(n, dtype=int)
+ 
+    for t in range(n):
+        end              = min(t + window_min, n)
+        smoothed[t]      = int(counts[t: end].max())
+ 
+    return smoothed
+ 
+ 
+ 
+ 
+ 
+def rolling_average(counts: np.ndarray, window_min: int,
+                    avg_type: str = "centered") -> np.ndarray:
+    """
+    Rolling average smoothing — cost efficient deployment curve.
+    Reusable for Single, Multi, Static allocations.
+ 
+    avg_type:
+        centered   : N/2 mins before and after current minute
+        lookahead  : current minute to t+N
+    """
+    n        = len(counts)
+    smoothed = np.zeros(n, dtype=int)
+    half     = window_min // 2
+ 
+    for t in range(n):
+        if avg_type == "centered":
+            start = max(0, t - half)
+            end   = min(n, t + half + 1)
+        else:
+            start = t
+            end   = min(n, t + window_min)
+ 
+        window = counts[start:end]
+        if len(window) > 0:
+            smoothed[t] = int(np.ceil(np.mean(window)))
+ 
+    return smoothed
+ 
+ 
+def rolling_maximum(counts: np.ndarray, window_min: int) -> np.ndarray:
+    """
+    Rolling maximum smoothing — safety first deployment curve.
+    Reusable for Single, Multi, Static allocations.
+    """
+    n        = len(counts)
+    smoothed = np.zeros(n, dtype=int)
+ 
+    for t in range(n):
+        end         = min(t + window_min, n)
+        smoothed[t] = int(counts[t:end].max())
+ 
+    return smoothed
+
+
+
+def apply_cap(counts: np.ndarray,
+              min_counters: int,
+              max_counters: int) -> np.ndarray:
+    """
+    Apply min/max counter constraints to a headcount array.
+    Only clips non-zero values — zero minutes stay zero.
+    Reusable for Single, Static allocations in future.
+ 
+    Parameters
+    ----------
+    counts       : 1-min resolution headcount array
+    min_counters : minimum counters when check-in is open
+    max_counters : maximum physical counters available at station
+    """
+    result = counts.copy()
+    # Only apply floor where check-in is actually open (counts > 0)
+    active = result > 0
+    result[active] = np.clip(result[active], min_counters, max_counters)
+    return result
+
+
+
+
+
+def bucket_minimum(counts: np.ndarray, bucket_size: int) -> np.ndarray:
+    """
+    Bucket Minimum smoothing.
+    Splits timeline into fixed buckets and takes the MINIMUM value
+    of each bucket — most cost efficient but risks under-staffing
+    during spikes within the bucket.
+ 
+    Warning: Use with caution for safety-critical operations.
+    Reusable for Single/Static allocations in future.
+ 
+    Parameters
+    ----------
+    counts      : 1-min resolution headcount array
+    bucket_size : bucket size in minutes (e.g. 5, 15, 30)
+    """
+    n      = len(counts)
+    result = np.zeros(n, dtype=int)
+ 
+    for i in range(0, n, bucket_size):
+        bucket     = counts[i: i + bucket_size]
+        # Only apply minimum to active buckets (where any value > 0)
+        if bucket.max() > 0:
+            bucket_min = int(bucket[bucket > 0].min())
+            result[i: i + bucket_size] = bucket_min
+ 
+    return result
+ 
+ 
+ 

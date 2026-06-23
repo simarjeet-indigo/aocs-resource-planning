@@ -9,6 +9,9 @@ import numpy as np
 import sys, os
  
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from shared.ui import apply_global_styles
+
+
  
 from shared.session_state import (
     init_session_state,
@@ -17,7 +20,7 @@ from shared.session_state import (
 )
 from shared.timeline import build_timelines, get_peak_summary, build_output_grid, aggregate_peaks, MINUTES_IN_DAY
 from shared.flight_classifier import FREQ_DAY_MAP
- 
+# from shared.ui import apply_global_styles
 st.set_page_config(
     page_title="Single Flight Rules | Manpower Planner",
     page_icon="✈️",
@@ -25,8 +28,11 @@ st.set_page_config(
 )
  
 init_session_state()
+apply_global_styles()
+
+# apply_global_styles()
  
-st.title("📋 Single Flight Rules")
+st.title("Single Flight Rules")
 st.markdown("---")
  
 # ── Guard ─────────────────────────────────────────────────────────────────────
@@ -56,7 +62,7 @@ single_rules = rules_df[
 ].copy()
  
 # Fix empty columns read as float
-for col in ["Description", "Remarks", "Task Name"]:
+for col in ["Description", "Remarks", "Task Name","Department_Group"]:
     if col in single_rules.columns:
         single_rules[col] = single_rules[col].fillna("").astype(str)
  
@@ -74,6 +80,12 @@ column_config = {
         required=True,
         help="ARR = Base arrival, BASE = Base departure, TURN = Turnaround"
     ),
+        "Department_Group": st.column_config.SelectboxColumn(
+        "Department Group",
+        options=["CS", "Ramp", "Security"],
+        required=True,
+        help="CS = Customer Service, Ramp = Ramp Operations, Security = Security"
+),
     "Duration_Ref": st.column_config.SelectboxColumn(
         "Start Ref", options=["A", "D"], required=True,
         help="A = Arrival time, D = Departure time"
@@ -93,6 +105,8 @@ column_config = {
         help="0 = exactly at reference time. 20 = 20 min after ref"
     ),
     "Remarks": st.column_config.TextColumn("Remarks"),
+
+ 
 }
  
 edited = st.data_editor(
@@ -106,6 +120,9 @@ edited = st.data_editor(
 # Add Department column back before saving to session
 edited_with_dept = edited.copy()
 edited_with_dept["Department"] = "Single"
+
+if "Department_Group" not in edited_with_dept.columns:
+    edited_with_dept["Department_Group"] = "CS"
  
 other_rules = rules_df[
     rules_df["Department"].astype(str).str.strip().str.lower() != "single"

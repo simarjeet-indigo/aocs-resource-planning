@@ -107,7 +107,7 @@ def flight_runs_on_day(freq_val, day_num: str) -> bool:
 
 # ── Main classifier ───────────────────────────────────────────────────────────
 
-def classify_flights(df: pd.DataFrame, station: str, day_num: str) -> pd.DataFrame:
+def classify_flights(df: pd.DataFrame, station: str, day_num: str, aog_threshold:int = 90) -> pd.DataFrame:
     """
     Filter and classify flights for a given station and day.
 
@@ -169,7 +169,7 @@ def classify_flights(df: pd.DataFrame, station: str, day_num: str) -> pd.DataFra
         if arr is None or dept is None:
             return None, "UNKNOWN"
         aog = _compute_aog(int(arr), int(dept))
-        flight_type = "BASE" if aog > AOG_THRESHOLD_MIN else "TURN"
+        flight_type = "BASE" if aog > aog_threshold else "TURN"
         return aog, flight_type
 
     results = df.apply(_classify_row, axis=1, result_type="expand")
